@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "smoothcamera",
+  "version": "${version}",
+  "name": "Smooth Camera",
+  "description": "Lightweight client-side camera and visual transition smoothing without altering vanilla Minecraft gameplay mechanics.",
+  "authors": [
+    "TheNoTX / Ahmad"
+  ],
+  "license": "MIT",
+  "icon": "assets/smoothcamera/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.thenotx.smoothcamera.SmoothCameraClient"
+    ],
+    "modmenu": [
+      "com.thenotx.smoothcamera.integration.SmoothCameraModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "smoothcamera.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
