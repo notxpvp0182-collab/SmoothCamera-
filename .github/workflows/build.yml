@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,7 +36,17 @@ jobs:
       - name: Upload JAR Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: smoothcamera-1.21.11-jar
+          name: smoothcamera-1.21.11-build-${{ github.run_number }}
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          JAR_FILE=$(ls build/libs/*.jar | grep -v -- '-sources\.jar$' | head -n 1)
+          TAG="v1.0.0-build.${{ github.run_number }}"
+          gh release create "$TAG" "$JAR_FILE" \
+            --title "Smooth Camera 1.21.11 (Build #${{ github.run_number }})" \
+            --notes "Automated Fabric 1.21.11 build #${{ github.run_number }}."

@@ -12,7 +12,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,6 +30,7 @@ public abstract class CameraMixin {
     @Shadow private Vec3d pos;
     @Shadow private float cameraY;
     @Shadow private float lastCameraY;
+    @Shadow private boolean thirdPerson;
 
     @Shadow protected abstract void setPos(double x, double y, double z);
     @Shadow protected abstract void setRotation(float yaw, float pitch);
@@ -37,7 +38,7 @@ public abstract class CameraMixin {
     @Shadow protected abstract float clipToSpace(float f);
 
     @Inject(method = "update", at = @At("TAIL"))
-    private void smoothcamera$applyCameraSmoothing(BlockView area, Entity focusedEntity,
+    private void smoothcamera$applyCameraSmoothing(World area, Entity focusedEntity,
                                                    boolean thirdPerson, boolean inverseView,
                                                    float tickProgress, CallbackInfo ci) {
         SmoothCameraManager manager = SmoothCameraManager.getInstance();
@@ -48,13 +49,11 @@ public abstract class CameraMixin {
             return;
         }
 
-        // Compute vanilla base eye position (zero heap allocations)
         double baseX = MathHelper.lerp(tickProgress, focusedEntity.lastX, focusedEntity.getX());
         double baseY = MathHelper.lerp(tickProgress, focusedEntity.lastY, focusedEntity.getY())
                 + MathHelper.lerp(tickProgress, this.lastCameraY, this.cameraY);
         double baseZ = MathHelper.lerp(tickProgress, focusedEntity.lastZ, focusedEntity.getZ());
 
-        // 1. Update Movement (Step & Sleep/Wake) and Ender Pearl visual offsets
         MovementTransitionController movement = manager.getMovementController();
         movement.update(focusedEntity, baseY, dt, config);
 
@@ -65,7 +64,6 @@ public abstract class CameraMixin {
         double offsetY = movement.getTotalOffsetY() + teleport.getOffsetY();
         double offsetZ = teleport.getOffsetZ();
 
-        // 2. Update Perspective (F5) transition
         MinecraftClient client = MinecraftClient.getInstance();
         Perspective perspective = client.options.getPerspective();
         float entityScale = focusedEntity instanceof LivingEntity living ? living.getScale() : 1.0f;
@@ -88,8 +86,8 @@ public abstract class CameraMixin {
             if (dist > 0.001f) {
                 this.moveBy(-this.clipToSpace(dist), 0.0f, 0.0f);
             }
+            this.thirdPerson = dist > 0.25f;
         } else if (offsetX != 0.0 || offsetY != 0.0 || offsetZ != 0.0) {
-            // Apply subtle step/sleep/teleport offset on top of vanilla camera position
             this.setPos(this.pos.x + offsetX, this.pos.y + offsetY, this.pos.z + offsetZ);
         }
     }

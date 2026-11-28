@@ -16,38 +16,24 @@ import net.minecraft.util.math.RotationAxis;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Purely visual first-person smoothing for:
- *  - Shield raise/lower transitions
  *  - Hand/equip transitions
+ *  - Shield raise/lower transitions
  *  - Bow & Crossbow charging visual transitions
  */
 @Mixin(HeldItemRenderer.class)
 public abstract class HeldItemRendererMixin {
 
-    @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), argsOnly = true, ordinal = 3)
-    private float smoothcamera$smoothEquipProgress(float equipProgress,
-                                                   AbstractClientPlayerEntity player, float tickProgress,
-                                                   float pitch, Hand hand, float swingProgress,
-                                                   ItemStack item, float origEquipProgress) {
-        SmoothCameraManager manager = SmoothCameraManager.getInstance();
-        SmoothCameraConfig config = manager.getConfig();
-        if (!config.enabled || !config.handAnimationEnabled) {
-            return equipProgress;
-        }
-        return manager.getVisualController().smoothHandEquip(hand, equipProgress, manager.getFrameDelta(), config);
-    }
-
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
-    private void smoothcamera$smoothShieldAndBowVisuals(AbstractClientPlayerEntity player, float tickProgress,
-                                                        float pitch, Hand hand, float swingProgress,
-                                                        ItemStack item, float equipProgress,
-                                                        MatrixStack matrices,
-                                                        OrderedRenderCommandQueue orderedRenderCommandQueue,
-                                                        int light, CallbackInfo ci) {
+    private void smoothcamera$smoothFirstPersonVisuals(AbstractClientPlayerEntity player, float tickProgress,
+                                                       float pitch, Hand hand, float swingProgress,
+                                                       ItemStack item, float equipProgress,
+                                                       MatrixStack matrices,
+                                                       OrderedRenderCommandQueue orderedRenderCommandQueue,
+                                                       int light, CallbackInfo ci) {
         SmoothCameraManager manager = SmoothCameraManager.getInstance();
         SmoothCameraConfig config = manager.getConfig();
         if (!config.enabled) {
@@ -56,6 +42,15 @@ public abstract class HeldItemRendererMixin {
 
         VisualTransitionController visual = manager.getVisualController();
         float dt = manager.getFrameDelta();
+
+        // Smooth Hand / Equip Visual Transition (vanilla applies equipProgress * -0.6F on Y)
+        if (config.handAnimationEnabled) {
+            float smoothEquip = visual.smoothHandEquip(hand, equipProgress, dt, config);
+            float equipDelta = equipProgress - smoothEquip;
+            if (Math.abs(equipDelta) > 0.001f) {
+                matrices.translate(0.0f, equipDelta * 0.6f, 0.0f);
+            }
+        }
 
         // Smooth Shield Raise/Lower Visual
         if (config.shieldAnimationEnabled && item.isOf(Items.SHIELD)) {

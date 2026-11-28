@@ -70,7 +70,6 @@ public final class SmoothCameraScreen extends Screen {
     }
 
     private int computeRowWidth() {
-        // Adapts cleanly from small screens / Auto GUI scale up to 4K
         int available = this.width - 24;
         return Math.max(150, Math.min(340, available));
     }
@@ -146,16 +145,15 @@ public final class SmoothCameraScreen extends Screen {
     private ClickableWidget createToggle(String key, boolean initial, Consumer<Boolean> setter, int width) {
         return CyclingButtonWidget.onOffBuilder(
                         Text.translatable("smoothcamera.option.on"),
-                        Text.translatable("smoothcamera.option.off")
+                        Text.translatable("smoothcamera.option.off"),
+                        initial
                 )
-                .initially(initial)
                 .build(0, 0, width, CONTROL_HEIGHT, Text.translatable(key), (button, value) -> setter.accept(value));
     }
 
     private ClickableWidget createEasingCycle(String key, EasingMode initial, Consumer<EasingMode> setter, int width) {
-        return CyclingButtonWidget.<EasingMode>builder(EasingMode::getDisplayName)
+        return CyclingButtonWidget.<EasingMode>builder(EasingMode::getDisplayName, initial)
                 .values(EasingMode.values())
-                .initially(initial)
                 .build(0, 0, width, CONTROL_HEIGHT, Text.translatable(key), (button, value) -> setter.accept(value));
     }
 
@@ -228,9 +226,6 @@ public final class SmoothCameraScreen extends Screen {
         }
     }
 
-    /**
-     * Native scrollable ElementListWidget for 1.21.11 Yarn (Widget-based Entry render signature).
-     */
     private final class SettingsListWidget extends ElementListWidget<SettingsListWidget.Entry> {
         private final int rowWidth;
 
