@@ -1,0 +1,152 @@
+name: Release
+
+# Publishes a GitHub Release ONLY when:
+#   * a version tag like v1.1.0 is pushed, or
+#   * this workflow is started manually with a version number.
+# The release is created by a separate job that runs only after the build, tests and jar verification passed.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.1.0 (must equal mod_version in gradle.properties)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, test and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${INPUT_VERSION#v}"
+          fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'; then
+            echo "::error::'$VERSION' is not a valid version"; exit 1
+          fi
+          PROP=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          MC=$(grep -E '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          if [ "$VERSION" != "$PROP" ]; then
+            echo "::error::Requested version '$VERSION' does not match mod_version '$PROP' in gradle.properties"; exit 1
+          fi
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section '## [$VERSION]'"; exit 1
+          fi
+          PRE=false
+          if echo "$VERSION" | grep -q -- '-' || [ "${INPUT_PRERELEASE:-false}" = "true" ]; then PRE=true; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "mc=$MC" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Build and run tests
+        run: gradle build --no-daemon --stacktrace
+
+      - name: Verify generated jar
+        run: |
+          set -euo pipefail
+          EXPECTED="build/libs/smoothcamera-${{ steps.meta.outputs.version }}+mc${{ steps.meta.outputs.mc }}.jar"
+          [ -f "$EXPECTED" ] || { echo "::error::Expected jar $EXPECTED was not produced"; ls build/libs; exit 1; }
+          bash scripts/verify_jar.sh "$EXPECTED"
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          V="${{ steps.meta.outputs.version }}"
+          awk -v v="$V" '
+            $0 ~ "^## \\[" v "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || { echo "::error::Release notes for $V are empty"; exit 1; }
+          echo "" >> release-notes.md
+          echo "Built for Minecraft ${{ steps.meta.outputs.mc }} (Fabric). Requires Fabric API." >> release-notes.md
+
+      - name: Stage release files
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp "build/libs/smoothcamera-${{ steps.meta.outputs.version }}+mc${{ steps.meta.outputs.mc }}.jar" dist/
+          cp release-notes.md dist/
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; refusing to overwrite it"; exit 1
+          fi
+          JAR=$(ls dist/*.jar | head -n 1)
+          ARGS=(--repo "$GITHUB_REPOSITORY" --title "Smooth Camera ${VERSION}" --notes-file dist/release-notes.md)
+          if [ "$PRERELEASE" = "true" ]; then ARGS+=(--prerelease); fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            ARGS+=(--verify-tag)
+          else
+            ARGS+=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$TAG" "$JAR" "${ARGS[@]}"

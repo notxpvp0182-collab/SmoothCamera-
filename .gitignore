@@ -1,6 +1,34 @@
+# Gradle
 .gradle/
 build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Minecraft / Loom dev runtime
 run/
-*.iml
+runs/
+logs/
+*.log
+
+# IDEs
 .idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+out/
+*.swp
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Secrets - never commit these
+.env
+*.pem
+*.key
+gh_token*
+token*.txt

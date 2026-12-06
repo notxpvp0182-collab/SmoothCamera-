@@ -3,6 +3,7 @@ package com.thenotx.smoothcamera.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.thenotx.smoothcamera.SmoothCameraClient;
+import com.thenotx.smoothcamera.controller.DimensionTransitionController;
 import com.thenotx.smoothcamera.math.SmoothInterpolation;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -16,7 +17,7 @@ import java.nio.file.StandardCopyOption;
 /**
  * Lightweight, dependency-free JSON configuration persisted to config/smoothcamera.json.
  */
-public final class SmoothCameraConfig {
+public final class SmoothCameraConfig implements DimensionTransitionController.Settings {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("smoothcamera.json");
 
@@ -83,6 +84,36 @@ public final class SmoothCameraConfig {
     public float sleepSpeed = 10.0f;             // 2.0 - 30.0
     public float sleepSmoothness = 0.75f;        // 0.0 - 0.95
     public EasingMode sleepEasing = EasingMode.EASE_IN_OUT;
+
+    // 12. Portal (Nether) circular transition extras
+    public float portalDuration = 0.9f;          // seconds (0.3 - 3.0)
+
+    // 13. End arrival falling transition
+    public boolean endTransitionEnabled = true;
+    public float endFallDuration = 2.2f;         // seconds (0.8 - 5.0)
+    public float endFallHeight = 7.0f;           // blocks (2.0 - 16.0)
+
+    // 14. Weapon / item animations
+    public boolean crossbowAnimationEnabled = true;
+    public boolean spearAnimationEnabled = true;
+    public boolean totemAnimationEnabled = true;
+    public float weaponIntensity = 1.0f;         // 0.0 - 1.5
+
+    // 15. Compatibility + updates
+    public boolean compatAutoYield = true;
+    public boolean updateCheckEnabled = true;
+    public long lastUpdateCheckMs = 0L;
+    public String cachedLatestVersion = "";
+    public String cachedDownloadUrl = "";
+    public String cachedReleaseUrl = "";
+
+    // DimensionTransitionController.Settings
+    @Override public boolean portalEnabled() { return enabled && portalTransitionEnabled; }
+    @Override public float portalDurationSeconds() { return portalDuration; }
+    @Override public float portalSmoothnessValue() { return portalSmoothness; }
+    @Override public boolean endEnabled() { return enabled && endTransitionEnabled; }
+    @Override public float endDurationSeconds() { return endFallDuration; }
+    @Override public float endHeightBlocks() { return endFallHeight; }
 
     public static SmoothCameraConfig load() {
         if (Files.exists(CONFIG_PATH)) {
@@ -173,6 +204,20 @@ public final class SmoothCameraConfig {
         this.sleepSpeed = defaults.sleepSpeed;
         this.sleepSmoothness = defaults.sleepSmoothness;
         this.sleepEasing = defaults.sleepEasing;
+
+        this.portalDuration = defaults.portalDuration;
+        this.endTransitionEnabled = defaults.endTransitionEnabled;
+        this.endFallDuration = defaults.endFallDuration;
+        this.endFallHeight = defaults.endFallHeight;
+
+        this.crossbowAnimationEnabled = defaults.crossbowAnimationEnabled;
+        this.spearAnimationEnabled = defaults.spearAnimationEnabled;
+        this.totemAnimationEnabled = defaults.totemAnimationEnabled;
+        this.weaponIntensity = defaults.weaponIntensity;
+
+        this.compatAutoYield = defaults.compatAutoYield;
+        this.updateCheckEnabled = defaults.updateCheckEnabled;
+        // update cache fields are intentionally not reset
     }
 
     public void sanitize() {
@@ -214,5 +259,14 @@ public final class SmoothCameraConfig {
         sleepSpeed = SmoothInterpolation.clamp(sleepSpeed, 2.0f, 30.0f);
         sleepSmoothness = SmoothInterpolation.clamp(sleepSmoothness, 0.0f, 0.95f);
         if (sleepEasing == null) sleepEasing = EasingMode.EASE_IN_OUT;
+
+        portalDuration = SmoothInterpolation.clamp(portalDuration, 0.3f, 3.0f);
+        endFallDuration = SmoothInterpolation.clamp(endFallDuration, 0.8f, 5.0f);
+        endFallHeight = SmoothInterpolation.clamp(endFallHeight, 2.0f, 16.0f);
+        weaponIntensity = SmoothInterpolation.clamp(weaponIntensity, 0.0f, 1.5f);
+        if (lastUpdateCheckMs < 0L) lastUpdateCheckMs = 0L;
+        if (cachedLatestVersion == null) cachedLatestVersion = "";
+        if (cachedDownloadUrl == null) cachedDownloadUrl = "";
+        if (cachedReleaseUrl == null) cachedReleaseUrl = "";
     }
 }

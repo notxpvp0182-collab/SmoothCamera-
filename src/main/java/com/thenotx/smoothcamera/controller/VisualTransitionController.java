@@ -11,7 +11,7 @@ import net.minecraft.util.Hand;
  *  - Shield raise/lower
  *  - First-person hand/equip transitions
  *  - Bow & Crossbow pull transitions
- *  - Nether Portal visual swirl intensity
+ *  (Portal and bed transitions now live in DimensionTransitionController / SleepTransitionController.)
  */
 public final class VisualTransitionController {
     private float smoothDamageTilt;
@@ -20,9 +20,6 @@ public final class VisualTransitionController {
     private final float[] shieldProgress = new float[2];
     private final float[] handEquipProgress = new float[2];
     private final float[] bowChargeProgress = new float[2];
-
-    private boolean portalInitialized;
-    private float smoothPortalIntensity;
 
     public float smoothDamageTilt(float targetTilt, float dt, SmoothCameraConfig config) {
         if (!config.enabled || !config.damageCameraEnabled) {
@@ -76,24 +73,6 @@ public final class VisualTransitionController {
         return this.bowChargeProgress[idx];
     }
 
-    public float smoothPortalIntensity(float vanillaIntensity, float dt, SmoothCameraConfig config) {
-        if (!config.enabled || !config.portalTransitionEnabled) {
-            this.portalInitialized = false;
-            this.smoothPortalIntensity = vanillaIntensity;
-            return vanillaIntensity;
-        }
-        if (!this.portalInitialized) {
-            this.smoothPortalIntensity = vanillaIntensity;
-            this.portalInitialized = true;
-            return vanillaIntensity;
-        }
-        this.smoothPortalIntensity = SmoothInterpolation.approach(
-                this.smoothPortalIntensity, vanillaIntensity, dt,
-                6.0f, config.portalSmoothness, EasingMode.SMOOTH
-        );
-        return this.smoothPortalIntensity;
-    }
-
     public void reset() {
         this.smoothDamageTilt = 0.0f;
         this.shieldProgress[0] = 0.0f;
@@ -102,7 +81,5 @@ public final class VisualTransitionController {
         this.handEquipProgress[1] = 0.0f;
         this.bowChargeProgress[0] = 0.0f;
         this.bowChargeProgress[1] = 0.0f;
-        this.portalInitialized = false;
-        this.smoothPortalIntensity = 0.0f;
     }
 }
