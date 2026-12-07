@@ -27,9 +27,21 @@ require "com/thenotx/smoothcamera/update/UpdateChecker.class"
 for m in CameraMixin ClientPlayerEntityMixin GameRendererMixin HeldItemRendererMixin MouseMixin; do
   require "com/thenotx/smoothcamera/mixin/$m.class"
 done
-if ! echo "$LIST" | grep -q 'refmap\.json$'; then
-  echo "::error::No mixin refmap in jar. Non-class entries: $(echo "$LIST" | grep -v '\.class$' | tr '\n' ' ') | mixins.json: $(unzip -p "$JAR" smoothcamera.mixins.json | tr -d '\n ')"
-  exit 1
+# Mixin targets must be remapped to intermediary names. Either a refmap exists (legacy AP) or Loom/tiny-remapper
+# rewrote the annotation strings inside the classes ("hard remap"). Accept either, reject named (yarn) targets.
+if echo "$LIST" | grep -q 'refmap\.json$'; then
+  echo "Mixin refmap present"
+else
+  CM=$(unzip -p "$JAR" com/thenotx/smoothcamera/mixin/CameraMixin.class | strings)
+  if echo "$CM" | grep -q 'net/minecraft/client/render/Camera'; then
+    echo "::error::No refmap and CameraMixin still references yarn names; mixins would fail in production"
+    exit 1
+  fi
+  if ! echo "$CM" | grep -q 'class_[0-9]'; then
+    echo "::error::No refmap and CameraMixin has no intermediary class names: $(echo "$CM" | grep -i 'net/minecraft' | head -5 | tr '\n' ' ')"
+    exit 1
+  fi
+  echo "No refmap, but mixin targets are hard-remapped to intermediary names"
 fi
 
 TMP=$(mktemp -d)
@@ -44,7 +56,6 @@ mix = json.load(open(os.path.join(d, "smoothcamera.mixins.json")))
 assert meta["id"] == "smoothcamera", "unexpected mod id"
 assert "${" not in meta["version"], "version placeholder was not expanded"
 assert meta["entrypoints"]["client"], "no client entrypoint"
-assert "refmap" in mix, "mixin config has no refmap"
 print("fabric.mod.json OK, version =", meta["version"])
 PY
 
