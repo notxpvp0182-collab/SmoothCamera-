@@ -27,7 +27,10 @@ require "com/thenotx/smoothcamera/update/UpdateChecker.class"
 for m in CameraMixin ClientPlayerEntityMixin GameRendererMixin HeldItemRendererMixin MouseMixin; do
   require "com/thenotx/smoothcamera/mixin/$m.class"
 done
-echo "$LIST" | grep -q 'refmap\.json$' || { echo "::error::No mixin refmap in jar (remap step may have failed)"; exit 1; }
+if ! echo "$LIST" | grep -q 'refmap\.json$'; then
+  echo "::error::No mixin refmap in jar. Non-class entries: $(echo "$LIST" | grep -v '\.class$' | tr '\n' ' ') | mixins.json: $(unzip -p "$JAR" smoothcamera.mixins.json | tr -d '\n ')"
+  exit 1
+fi
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
