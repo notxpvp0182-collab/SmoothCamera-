@@ -6,7 +6,7 @@ import com.thenotx.smoothcamera.controller.DimensionTransitionController;
 import com.thenotx.smoothcamera.controller.TotemAnimationController;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
+import net.minecraft.util.math.ChunkPos;
 
 /**
  * Draws the HUD-layer effects using only DrawContext.fill (no matrix or texture APIs):
@@ -22,8 +22,16 @@ public final class TransitionOverlayRenderer {
     private TransitionOverlayRenderer() {
     }
 
+    /**
+     * True while the new dimension is still loading: no player yet, or the chunk the player stands in is not
+     * loaded. Uses chunk state instead of a specific loading-screen class, which differs between versions.
+     */
     public static boolean isLoadingScreen(MinecraftClient client) {
-        return client.currentScreen instanceof DownloadingTerrainScreen;
+        if (client.world == null || client.player == null) {
+            return true;
+        }
+        ChunkPos chunk = client.player.getChunkPos();
+        return !client.world.getChunkManager().isChunkLoaded(chunk.x, chunk.z);
     }
 
     public static void render(DrawContext context) {
