@@ -80,7 +80,18 @@ jobs:
           gradle-version: '9.2.1'
 
       - name: Build and run tests
-        run: gradle build --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle build --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          {
+            grep -E "error:|warning: \[removal\]|What went wrong|Execution failed|FAILED|Caused by|Could not|Unresolved|cannot find symbol" -A2 build.log | head -150
+          } > errors.txt || true
+          MSG=$(sed -e 's/%/%25/g' -e 's/\r//g' errors.txt | awk '{printf "%s%%0A", $0}' | cut -c1-60000)
+          echo "::error title=Gradle build errors::${MSG}"
 
       - name: Verify generated jar
         run: |
